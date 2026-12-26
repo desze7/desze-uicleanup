@@ -164,7 +164,7 @@ namespace desze.UICleanup
                 RectTransformUtility.RectangleContainsScreenPoint(buttonRect, Input.mousePosition);
 
             Color hoverColor = new Color(0f, 0f, 0f);       // black
-            Color normalColor = new Color(0.816f, 0.820f, 0.741f);      // tan
+            Color normalColor = new Color(0.357f, 0.749f, 0.600f);      // teal
 
             _kordIconImage.color = pointerOver ? hoverColor : normalColor;
         }
