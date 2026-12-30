@@ -15,12 +15,11 @@ UI Cleanup allows you to hide redundant UI elements, customize your taskbar, and
 ### Taskbar Features:
 
 - **Survey** - Hides the Survey button.
-- **Expansions Notification** - Hides the green exclamation mark above the Expansions button (might only be visible if you have the Season 2 Backport mod).
+- **Expansions Notification** - Hides the green exclamation mark above the Expansions button (it might only be visible if you have the Season 2 Backport mod).
 - **Tarcoin Balance** - Displays your current Tarcoin balance in a small yellow badge above the Expansions button, so you can still see how many Tarcoins you have even with the main menu Expansions button hidden.
-
-![img](https://i.ibb.co/Qj7PdkmP/taskbar-tarcoins.png)
+![img](https://i.ibb.co/x8fX630r/taskbar-tarcoins.png)
 - **Compact Taskbar** - Removes the text from the taskbar buttons, leaving only their icons (off by default).
-
+  
 ![img](https://i.ibb.co/5X9z22zb/taskbar-compact.png)
 
 
