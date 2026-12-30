@@ -3,8 +3,8 @@ UI Cleanup allows you to hide redundant UI elements, customize your taskbar, and
 
 ### General Features:
 
-- **Skip Profile Selection** - Automatically selects your profile at startup. You can hold Left **Shift while** the game loads to temporarily disable this and select your profile manually.
-- **Watermark** - Hides the current game version watermark on the bottom left of the screen. You have the option to hide it only in the main menu, only in raid, or on both.
+- **Skip Profile Selection** - Automatically selects your profile at startup. You can hold **Left Shift** while the game loads to temporarily disable this and select your profile manually.
+- **Watermark** - Hides the current game version watermark on the bottom left of the screen. You have the option to hide it only in the main menu, only in raid, or both.
 - **Buy Stash Lines** - Hides the button to purchase additional stash lines on the top left of the inventory.
 
 ![img](https://i.ibb.co/bf6bzpP/stash-lines.png)
