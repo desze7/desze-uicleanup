@@ -25,7 +25,7 @@ namespace desze.UICleanup
         public int? Order;
     }
 
-    [BepInPlugin("com.desze.uicleanup", "desze ⁺ ₊ ˚.⋆ UI Cleanup", "1.5.0")]
+    [BepInPlugin("com.desze.uicleanup", "desze ⁺ ₊ ˚.⋆ UI Cleanup", "1.5.1")]
     public class Plugin : BasePlugin
     {
         internal static BepInEx.Logging.ManualLogSource Logger;
@@ -107,6 +107,29 @@ namespace desze.UICleanup
             {
                 Log.LogError("Could not enable automatic PvE selection. " + ex);
             }
+
+            try
+            {
+                HarmonyLib.Harmony.CreateAndPatchAll(typeof(SeasonRefreshPatch), "com.desze.uicleanup.banner");
+            }
+            catch (Exception ex)
+            {
+                Log.LogWarning("Season refresh hook unavailable. Falling back to menu visibility checks. " + ex);
+            }
+        }
+    }
+
+    // remember when Tarkov refreshes the banner, but let the season mod finish its changes first
+    [HarmonyLib.HarmonyPatch(typeof(EFT.UI.MenuScreen), "RefreshSeasonWidget")]
+    internal static class SeasonRefreshPatch
+    {
+        internal static GameObject PendingMenu;
+
+        [HarmonyLib.HarmonyPostfix]
+        private static void Postfix(EFT.UI.MenuScreen __instance)
+        {
+            if (__instance != null)
+                PendingMenu = __instance.gameObject;
         }
     }
 
@@ -238,6 +261,8 @@ namespace desze.UICleanup
         private Transform _bannerParent;
         private GameObject _kordBanner, _untarBanner;
         private int _bannerChildCount = -1;
+        private bool _menuWasVisible;
+        private float _retryBannerAt;
 
         private readonly TaskbarLayout _taskbar = new TaskbarLayout();
 
@@ -273,6 +298,11 @@ namespace desze.UICleanup
             _mode = mode;
             _nextCheck = now + 0.2f;
             if (!_inMenu && search) _nextFallbackSearch = now + 4f;
+            RefreshSeasonAndTaskbar(now, search);
+        }
+
+        private void RefreshSeasonAndTaskbar(float now, bool search)
+        {
             try
             {
                 ApplySeasonDisplay(now, search);
@@ -280,7 +310,7 @@ namespace desze.UICleanup
             catch (Exception ex)
             {
                 ResetDisplay();
-                _nextCheck = Time.unscaledTime + 2f;
+                _retryBannerAt = _nextCheck = now + 2f;
                 if (Time.unscaledTime >= _nextWarning)
                 {
                     _nextWarning = Time.unscaledTime + 30f;
@@ -510,8 +540,68 @@ namespace desze.UICleanup
 
         #endregion
 
+        private void KeepBannersHidden()
+        {
+            var refreshed = SeasonRefreshPatch.PendingMenu;
+            SeasonRefreshPatch.PendingMenu = null;
+            if (_mode != "Taskbar" && _mode != "Hidden")
+            {
+                _menuWasVisible = false;
+                return;
+            }
+
+            // a rebuilt menu can appear before the next scheduled search
+            bool menuChanged = refreshed != null && refreshed.activeInHierarchy && refreshed != _menu;
+            if (menuChanged)
+            {
+                ResetDisplay();
+                _menu = refreshed;
+            }
+            if (_menu == null || !_menu.activeInHierarchy)
+            {
+                _menuWasVisible = false;
+                return;
+            }
+
+            // rescan immediately on return or replacement, even if the number of children stayed the same
+            bool bannerJustActivated = _seasonButton == null &&
+                ((_kordBanner != null && _kordBanner.activeSelf) ||
+                 (_untarBanner != null && _untarBanner.activeSelf));
+            bool rescan = bannerJustActivated || !_menuWasVisible || menuChanged || refreshed == _menu ||
+                _bannerParent == null || _bannerParent.childCount != _bannerChildCount ||
+                (!ReferenceEquals(_kordBanner, null) && _kordBanner == null) ||
+                (!ReferenceEquals(_untarBanner, null) && _untarBanner == null);
+            _menuWasVisible = true;
+            if (rescan)
+            {
+                _nextBannerAudit = 0f;
+                RefreshSeasonAndTaskbar(Time.unscaledTime, true);
+            }
+
+            // keep the original shortcut available if the taskbar button couldn't be created
+            if (_mode == "Taskbar" && _generatedButton == null) return;
+
+            // a fade or a season switch can make either banner visible between the slower layout checks
+            if (_kordBanner != null && _kordBanner.activeSelf) _kordMask.Set(_kordBanner);
+            if (_untarBanner != null && _untarBanner.activeSelf) _untarMask.Set(_untarBanner);
+        }
+
         private void LateUpdate()
         {
+            // hidden mode has no taskbar icon, so check the banners before returning early
+            if (Time.unscaledTime >= _retryBannerAt)
+            {
+                try
+                {
+                    KeepBannersHidden();
+                }
+                catch (Exception ex)
+                {
+                    _retryBannerAt = Time.unscaledTime + 2f;
+                    Debug.LogWarning("[UI Cleanup] Could not refresh season visibility. " + ex);
+                }
+            }
+
             if (_generatedButton == null || _seasonIcon == null ||
                 !_generatedButton.activeInHierarchy || !_seasonIcon.enabled)
                 return;
@@ -826,8 +916,8 @@ namespace desze.UICleanup
             var pointerData = eventSystem != null ? new PointerEventData(eventSystem) : null;
             try
             {
-                // The main menu stops listening to its banner when another screen is open.
-                // Send the request through the same taskbar that handles Traders and Inventory.
+                // the main menu stops listening to its banner when another screen is open
+                // send the request through the same taskbar that handles traders and inventory
                 var row = _appliedTabs != null ? _appliedTabs.parent : null;
                 var taskbar = row != null ? row.GetComponent<EFT.UI.MenuTaskBar>() : null;
                 if (taskbar != null)
@@ -841,7 +931,7 @@ namespace desze.UICleanup
                     }
                 }
 
-                // During a taskbar rebuild the original banner can still work on the main menu.
+                // during a taskbar rebuild the original banner can still work on the main menu
                 if (pointerData != null && _seasonButton != null && _seasonButton.activeInHierarchy)
                 {
                     var seasonWidget = _seasonButton.GetComponent<EFT.UI.SeasonWidget>();
@@ -901,6 +991,7 @@ namespace desze.UICleanup
 
         private void OnDestroy()
         {
+            SeasonRefreshPatch.PendingMenu = null;
             ResetDisplay();
             RemoveCoinBadge();
             _shopMask.Clear();
